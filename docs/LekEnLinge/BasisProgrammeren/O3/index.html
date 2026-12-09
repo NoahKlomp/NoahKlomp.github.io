@@ -57,6 +57,7 @@
             </td>
             <td>
                 <div id="codeEditor" aria-label="JavaScript code editor"></div>
+                <button id="run" type="button" onclick="run()">Run</button>
                 <pre id="runStatus" role="status" aria-live="polite" style="overflow-y: auto; height:150px;"></pre>
             </td>
         </tr>
@@ -214,6 +215,7 @@
             // })
             status.textContent += txt.join(" ") + "\n";
         }
+
         function runCode(code) {
             document.querySelectorAll(".fishCell").forEach(e => {
                 if (e.innerHTML != "") e.innerHTML = "";
@@ -246,7 +248,16 @@
         // });
         let running = false;
         let lastRun = "";
-        setInterval(() => {
+        // setInterval(() => {
+        //     const c = jar.toString();
+        //     if (!running && c != lastRun) {
+        //         running = true;
+        //         runSafely(c,500);
+        //         lastRun = c;
+        //         running = false;
+        //     }
+        // }, 100);
+        function run() {
             const c = jar.toString();
             if (!running && c != lastRun) {
                 running = true;
@@ -254,8 +265,7 @@
                 lastRun = c;
                 running = false;
             }
-        }, 100);
-
+        }
         document.querySelector("#reset").addEventListener("click", () => {
             window.location.reload();
         });
