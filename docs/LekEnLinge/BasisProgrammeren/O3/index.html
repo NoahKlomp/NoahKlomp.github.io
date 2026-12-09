@@ -163,7 +163,7 @@
     function runSafely(userCode, maxLines = 500) {
       // Transform the user's code into instrumented code
       const result = Babel.transform(userCode, {
-        plugins: [executionLimitPlugin(maxLines)],
+        // plugins: [executionLimitPlugin(maxLines)],
       });
 
       eval(result.code)
