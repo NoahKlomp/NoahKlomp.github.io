@@ -46,6 +46,7 @@
             margin: 0 0 0 0;
         }
     </style>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
 </head>
 <body>
     <button id="reset" type="button">Reset</button>
@@ -56,7 +57,6 @@
             </td>
             <td>
                 <div id="codeEditor" aria-label="JavaScript code editor"></div>
-                <!-- <button id="run" type="button">Run code</button> -->
                 <pre id="runStatus" role="status" aria-live="polite" style="overflow-y: auto; height:150px;"></pre>
             </td>
         </tr>
@@ -78,6 +78,101 @@
                 row.appendChild(cel);
             }
         }
+
+///////////////////////////////////////////////////////////////////////////
+
+
+// 1. Define the Babel plugin using Babel.packages.types
+    function executionLimitPlugin(maxLines = 500) {
+      const t = Babel.packages.types;
+
+      function createCheckNode(line) {
+        const node = t.expressionStatement(
+          t.callExpression(t.identifier("__check"), [t.numericLiteral(line || 0)])
+        );
+        node._isInjectedCheck = true;
+        return node;
+      }
+
+      return {
+        visitor: {
+          Program: {
+            exit(path) {
+              // Prepend the counter and guard function at the top of the script
+              const guardAst = Babel.packages.parser.parse(`
+                let __execCount = 0;
+                function __check(line) {
+                  if (++__execCount > ${maxLines}) {
+                    for (let x = 0;x<nr;x++){circle(x,nr-x-1,"red");circle(x,x,"red");}
+                    throw new Error("Execution limit exceeded: > ${maxLines} statements (line " + line + ").");
+                  }
+                }
+              `);
+              path.unshiftContainer("body", guardAst.program.body);
+            },
+          },
+
+          // Handle implicit-return arrow functions: `() => expr`
+          ArrowFunctionExpression(path) {
+            if (path.node.expression) {
+              const line = path.node.body.loc ? path.node.body.loc.start.line : 0;
+              const checkNode = createCheckNode(line);
+              const returnStmt = t.returnStatement(path.node.body);
+              returnStmt._isInjectedCheck = true;
+
+              path.node.body = t.blockStatement([checkNode, returnStmt]);
+              path.node.expression = false;
+            }
+          },
+
+          // Handle all standard statements
+          Statement(path) {
+            if (
+              path.isBlockStatement() ||
+              path.isProgram() ||
+              path.isEmptyStatement() ||
+              path.node._isInjectedCheck
+            ) {
+              return;
+            }
+
+            // Skip `let i = 0` inside `for (let i = 0; ...)`
+            if (path.parentPath.isForStatement() && path.key === "init") {
+              return;
+            }
+
+            const line = path.node.loc ? path.node.loc.start.line : 0;
+            const checkNode = createCheckNode(line);
+
+            if (Array.isArray(path.container)) {
+              path.insertBefore(checkNode);
+            } else if (
+              path.parentPath.isIfStatement() ||
+              path.parentPath.isLoop() ||
+              path.parentPath.isWithStatement()
+            ) {
+              path.replaceWith(t.blockStatement([checkNode, path.node]));
+            }
+          },
+        },
+      };
+    }
+
+    // 2. Transform and execute helper
+    function runSafely(userCode, maxLines = 500) {
+      // Transform the user's code into instrumented code
+      const result = Babel.transform(userCode, {
+        plugins: [executionLimitPlugin(maxLines)],
+      });
+
+      eval(result.code)
+    }
+
+
+
+
+///////////////////////////////////////////////////////////////////////////
+
         function sleep(ms) {
             return new Promise(resolve => setTimeout(resolve, ms));
         }   
@@ -100,6 +195,18 @@
                 // console.log(e);
             }
         }
+        
+        // button_clicked = false;
+        // async function input() {
+        //     while (! button_clicked) {
+        //         await sleep(10);
+        //     }
+        //     const el = document.querySelector("#pw");
+        //     const val = el.value;
+        //     el.value = "";
+        //     button_clicked = false;
+        //     return val; 
+        // }
         const status = document.querySelector("#runStatus");
         function output(...txt) {
             // txt.forEach(t=>{
@@ -122,7 +229,7 @@
             console.log(safeCode);
 
             
-            status.textContent = "Running...\n";
+            status.textContent = "Start...\n";
             try {
                 const result = eval(`(async () => {${safeCode}})()`);
                 Promise.resolve(result).then(
@@ -143,7 +250,7 @@
             const c = jar.toString();
             if (!running && c != lastRun) {
                 running = true;
-                runCode(c);
+                runSafely(c,500);
                 lastRun = c;
                 running = false;
             }
