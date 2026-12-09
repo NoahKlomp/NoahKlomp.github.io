@@ -165,7 +165,7 @@
       const result = Babel.transform(userCode, {
         // plugins: [executionLimitPlugin(maxLines)],
       });
-
+      document.querySelector("#runStatus").textContent = "Start...\n";
       eval(result.code)
     }
 
