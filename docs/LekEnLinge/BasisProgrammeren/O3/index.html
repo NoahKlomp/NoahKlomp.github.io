@@ -257,7 +257,7 @@
         //         running = false;
         //     }
         // }, 100);
-        function run() {
+        document.querySelector("#run").onclick = function() {
             const c = jar.toString();
             if (!running && c != lastRun) {
                 running = true;
